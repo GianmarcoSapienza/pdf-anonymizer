@@ -1,0 +1,30 @@
+# Virtual environment
+pdfanonvenv/
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+
+# macOS and VS Code
+.DS_Store
+.vscode/
+
+# PDFs may contain personal data
+*.pdf
+/data
+
+# Downloaded models: large files, fetched with scripts/download_models.py
+/models
+
+# Personal notes
+NOTE.md
+
+# Local Claude Code settings
+CLAUDE.local.md
+.claude/settings.local.json
