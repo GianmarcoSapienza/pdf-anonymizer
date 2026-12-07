@@ -1,7 +1,7 @@
 """Tests for src/ocr.py.
 
 These tests need the OCR model in models/ocr/. If it has not been
-downloaded yet, they are skipped instead of failing, with a clear message.
+downloaded yet, they are skipped instead of failing, with a clear message. This is needed because the standard model of RapidOCR is done for the chinese language. The "Latin" model looked the most accurate for European languages.
 All PII below is fake.
 """
 

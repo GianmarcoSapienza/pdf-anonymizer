@@ -28,3 +28,5 @@ NOTE.md
 # Local Claude Code settings
 CLAUDE.local.md
 .claude/settings.local.json
+
+script/walkthrough.py

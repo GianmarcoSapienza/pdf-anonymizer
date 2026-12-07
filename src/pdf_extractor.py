@@ -23,6 +23,8 @@ class PageText:
     page_number: int  # 1-based, to match what a human sees in a PDF viewer
     text: str
     needs_ocr: bool
+    #actually hints of the types that the class should contain, not mandatory for python
+    
 
 
 def needs_ocr(text: str, min_chars: int = DEFAULT_MIN_CHARS) -> bool:
