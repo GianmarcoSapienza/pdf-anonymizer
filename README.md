@@ -5,11 +5,11 @@ sending them to an LLM or a third-party service. No document text leaves
 your machine.
 
 > **Status: work in progress.** The pipeline works end to end; benchmark
-> numbers below are preliminary (development split, before tuning).
+> numbers below are preliminary (the test was performed on the development split, no tuning has been done yet, but it's gonna come with future commits).
 
 ## Why
 
-Companies would like to use LLM APIs on contracts, invoices and CVs, but
+Companies might like to use LLM APIs on contracts, invoices and CVs, but
 those documents contain personal data, and the GDPR limits sending it to
 external providers. This project tests whether a lightweight, CPU-only
 pipeline can hide that data first.
@@ -19,7 +19,7 @@ zero-shot NER model (GLiNER) find more PII than the same rules combined
 with a classic NER model (spaCy), at an acceptable CPU latency.
 
 Recall matters most: a missed PII is a potential data breach, while a
-false positive only hides a harmless word. Hence the F2 score, which
+false positive only removes part of the semantic meaning of the sentence. Hence the F2 score, which
 weighs recall twice as much as precision.
 
 ## How it works
@@ -38,7 +38,7 @@ PDF ──► pdf_extractor ──► text layer ──────────�
 | Module | Role |
 |---|---|
 | `src/pdf_extractor.py` | Reads the digital text of each page; flags scanned pages |
-| `src/ocr.py` | Reads scanned pages (RapidOCR, Latin model: keeps spaces and accents) |
+| `src/ocr.py` | Reads scanned pages (RapidOCR, after testing we choose theLatin model: it keeps spaces and accents) |
 | `src/recognizers.py` | Rules with checksum validation: IBAN (mod 97), Italian Codice Fiscale and Partita IVA, Dutch BSN (11-proef), credit cards, email, phone, IP, URL |
 | `src/analyzer.py` | Microsoft Presidio engine: the rules + one NER backend (`spacy` or `gliner`) |
 | `src/anonymizer.py` | Replaces each PII with its type, resolving overlapping detections |
@@ -105,6 +105,7 @@ What these first numbers say:
   slower on long documents.
 
 ## Known limitations and next steps
+Some of these next steps will be included in the next commits, to try to improve the model and provide the best options if the users want to use it. 
 
 - [ ] GLiNER is not asked for times yet (`TIME` recall 3.7% on ai4privacy)
 - [ ] Separate recall for direct vs quasi identifiers on TAB
