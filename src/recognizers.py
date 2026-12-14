@@ -59,6 +59,31 @@ class NlBsnRecognizer(PatternRecognizer):
         return total != 0 and total % 11 == 0
 
 
+class CaseNumberRecognizer(PatternRecognizer):
+    """Application numbers of the European Court of Human Rights: 36110/97.
+
+    A case number looks harmless, but searching it online gives the full
+    judgment with the person's name: in TAB it must be hidden.
+    This format is specific to that court; other courts need other patterns.
+    """
+
+    PATTERNS = [
+        # The lookarounds reject longer sequences such as dates (12/05/1998).
+        # There is no checksum to verify, hence the low score: when another
+        # rule with a checksum matches the same text, that one wins.
+        Pattern("ECHR application number", r"(?<![\d/])\d{3,5}/\d{2}(?![\d/])", 0.4),
+    ]
+    CONTEXT = ["application", "case", "no"]
+
+    def __init__(self, supported_language: str = "en"):
+        super().__init__(
+            supported_entity="CASE_NUMBER",
+            patterns=self.PATTERNS,
+            context=self.CONTEXT,
+            supported_language=supported_language,
+        )
+
+
 def build_recognizers(language: str = "en") -> list[EntityRecognizer]:
     """Return the rule-based recognizers for documents in `language`."""
     if language not in SUPPORTED_LANGUAGES:
@@ -81,4 +106,5 @@ def build_recognizers(language: str = "en") -> list[EntityRecognizer]:
         ItFiscalCodeRecognizer(supported_language=language),  # validates check letter
         ItVatCodeRecognizer(supported_language=language),  # validates check digit
         NlBsnRecognizer(supported_language=language),  # validates 11-proef
+        CaseNumberRecognizer(supported_language=language),  # format only, no checksum
     ]

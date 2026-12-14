@@ -100,6 +100,18 @@ def test_email_and_phones() -> None:
     assert "PHONE_NUMBER:06 1234 5678" in found
 
 
+def test_case_numbers() -> None:
+    found = find_entities("Application no. 36110/97, joined with 4451/70.")
+
+    assert "CASE_NUMBER:36110/97" in found
+    assert "CASE_NUMBER:4451/70" in found
+
+
+@pytest.mark.parametrize("text", ["on 12/05/1998", "on 1998/05/12", "ratio 10/20"])
+def test_dates_and_ratios_are_not_case_numbers(text: str) -> None:
+    assert not any(key.startswith("CASE_NUMBER") for key in find_entities(text))
+
+
 def test_plain_text_has_no_pii() -> None:
     found = find_entities("The invoice was approved by the board in March.")
 
