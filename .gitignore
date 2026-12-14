@@ -29,4 +29,6 @@ NOTE.md
 CLAUDE.local.md
 .claude/settings.local.json
 
-script/walkthrough.py
+# Private project notes and AI-assistant instructions: not part of the public repo
+CLAUDE.md
+docs/PROJECT.md
