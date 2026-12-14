@@ -1,11 +1,12 @@
 """Download every model the pipeline needs.
 
 Run once after cloning the project:
-    python scripts/download_models.py
+    uv run scripts/download_models.py
 
 Models are not committed to git (they are large and versioned upstream),
 so this script is the single, reproducible way to get them. After this
-step the whole pipeline runs offline.
+step the whole pipeline runs offline. The spaCy model is not here: it is a
+Python package, so it is installed with the other dependencies.
 """
 
 import urllib.request
@@ -28,8 +29,7 @@ OCR_FILES = {
         f"{MODELSCOPE_URL}/paddle/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile/ppocrv5_latin_dict.txt",
 }
 
-# Same names used in src/analyzer.py.
-SPACY_MODELS = ["en_core_web_lg"]
+# Same name used in src/analyzer.py.
 GLINER_MODEL = "urchade/gliner_multi_pii-v1"
 
 
@@ -54,19 +54,6 @@ def download_ocr_models() -> None:
         print(f"Saved: {destination}")
 
 
-def download_spacy_models() -> None:
-    # spaCy models are installed as Python packages, so spaCy's own
-    # downloader is the right tool (it picks the version matching spaCy).
-    import spacy
-
-    for model_name in SPACY_MODELS:
-        if spacy.util.is_package(model_name):
-            print(f"Already present: spaCy {model_name}")
-            continue
-        print(f"Downloading spaCy {model_name} ...")
-        spacy.cli.download(model_name)
-
-
 def download_gliner_model() -> None:
     # GLiNER (~1.2 GB) is stored in the Hugging Face cache
     # (~/.cache/huggingface). Loading it once downloads the weights and the
@@ -80,7 +67,6 @@ def download_gliner_model() -> None:
 
 def main() -> None:
     download_ocr_models()
-    download_spacy_models()
     download_gliner_model()
 
 

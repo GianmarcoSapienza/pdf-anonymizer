@@ -12,6 +12,96 @@ images are not preserved.
 > **Status: work in progress.** The pipeline works end to end and has been
 > benchmarked: tuned on the development data, then run on the TAB test split.
 
+## How to use
+
+You drag a PDF into a page in your browser and download the anonymized text.
+The page looks like a website, but it runs on **your own computer**: your PDF
+is not uploaded to the internet.
+
+![The local page after anonymizing a demo invoice with fake data](docs/images/app.png)
+
+### 1. Install (only once)
+
+You need about 4 GB of free disk space and an internet connection.
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), a free
+   tool that installs Python and everything else for you. Open the Terminal
+   (PowerShell on Windows) and paste:
+
+   ```bash
+   # macOS and Linux
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+   ```powershell
+   # Windows
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+
+   Then close the terminal and open it again.
+
+2. Download this project: green **Code** button at the top of this page →
+   **Download ZIP**, then unzip it. Or, if you use git:
+   `git clone https://github.com/GianmarcoSapienza/pdf-anonymizer.git`
+
+3. In the terminal, go into the project folder: type `cd `, drag the folder
+   into the terminal window and press Enter. Then download the models:
+
+   ```bash
+   uv run scripts/download_models.py
+   ```
+
+   This can take several minutes.
+
+### 2. Anonymize a PDF
+
+From the project folder:
+
+```bash
+uv run app.py
+```
+
+1. After about 15 seconds the page opens in your browser. If it does not,
+   open the address shown in the terminal (usually http://127.0.0.1:7860).
+2. Choose the mode, then drag your PDF into the box. It starts by itself.
+3. Check the text, then copy it or download the `.txt` file.
+4. To stop, press `Ctrl+C` in the terminal.
+
+**Always read the result before sharing it:** no tool finds everything.
+For now it works with **English** documents.
+
+The page works offline too: turn off the Wi-Fi and try it. The copy of your
+PDF used by the page is deleted as soon as the text is ready.
+
+### From the terminal, without the page
+
+```bash
+uv run main.py path/to/file.pdf                    # rules + GLiNER (default)
+uv run main.py path/to/file.pdf --backend spacy    # rules + spaCy (faster)
+uv run scripts/walkthrough.py                      # every step, on a demo PDF with fake data
+```
+
+The result is saved in `data/results/<name>.anonymized.txt`.
+
+**Which backend?**
+- `gliner` (default): **safer**. It misses less personal data, especially
+  names and addresses.
+- `spacy`: **faster, and the text stays easier to read**, because it hides
+  fewer harmless words. But it misses more personal data.
+
+<details>
+<summary>Without uv (pip and a virtual environment)</summary>
+
+Python 3.12.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python scripts/download_models.py
+python app.py
+```
+</details>
+
 ## Why
 
 Companies might like to use LLM APIs on contracts, invoices and CVs, but
@@ -47,45 +137,16 @@ PDF ──► pdf_extractor ──► text layer ──────────�
 | `src/recognizers.py` | Rules with checksum validation: IBAN (mod 97), Italian Codice Fiscale and Partita IVA, Dutch BSN (11-proef), credit cards, email, phone, IP, URL. Format only: European Court of Human Rights case numbers |
 | `src/analyzer.py` | Microsoft Presidio engine: the rules + one NER backend (`spacy` or `gliner`) |
 | `src/anonymizer.py` | Replaces each PII with its type, resolving overlapping detections |
+| `src/pipeline.py` | Runs all the steps above on a PDF; used by both `app.py` (web page) and `main.py` (terminal) |
 | `src/dataset_loaders.py`, `src/metrics.py` | Benchmark data and scoring |
-
-## Installation
-
-Python 3.12.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python scripts/download_models.py   # one-time: OCR, spaCy and GLiNER (~1.2 GB) models
-python -m pytest tests/             # 82 tests
-```
-
-After the download step the pipeline runs fully offline.
-
-## Usage
-
-```bash
-# Anonymize a PDF -> data/results/<name>.anonymized.txt
-python main.py path/to/file.pdf                    # rules + GLiNER (default)
-python main.py path/to/file.pdf --backend spacy    # rules + spaCy (faster)
-
-# See what happens at every step, on a demo PDF with fake data
-python scripts/walkthrough.py
-```
-
-**Which backend?**
-- `gliner` (default): **safer**. It misses less personal data, especially
-  names and addresses.
-- `spacy`: **faster, and the text stays easier to read**, because it hides
-  fewer harmless words. But it misses more personal data.
 
 ## Benchmark
 
 ```bash
-python experiments/run_benchmark.py            # ai4privacy + TAB dev, ~10 min on a laptop CPU
-python experiments/run_benchmark.py --limit 20 --show
-python experiments/run_benchmark.py --dataset tab --split test   # final numbers
+uv run --group dev experiments/run_benchmark.py            # ai4privacy + TAB dev, ~10 min on a laptop CPU
+uv run --group dev experiments/run_benchmark.py --limit 20 --show
+uv run --group dev experiments/run_benchmark.py --dataset tab --split test   # final numbers
+uv run --group dev pytest tests/                           # 89 tests
 ```
 
 Datasets:
@@ -191,8 +252,14 @@ Done:
 - [x] Rule for case numbers (`CODE` recall on TAB dev: 5-8% → 98.5%)
 - [x] Separate recall for direct and quasi identifiers on TAB
 - [x] Final numbers on the TAB test split
+- [x] Run without managing a virtual environment (`uv`)
+- [x] Local web page: drag and drop a PDF, processed on your own computer
 
 Known limitations:
+- The app has been tested on a Mac with Apple Silicon only (macOS 14
+  or newer is required). Windows and Linux
+  should work but are not tested. Older Intel Macs are not supported, because
+  PyTorch no longer supports them.
 - **More datasets are needed to confirm the default backend.** The two used
   here disagree on F2, and the one where spaCy does best (TAB) is mostly
   dates and case numbers: only 7% of its PII are direct identifiers.
@@ -203,8 +270,6 @@ Known limitations:
 
 Next:
 - [ ] Benchmark on more datasets, closer to invoices, contracts and CVs
-- [ ] Run without managing a virtual environment (`uv`)
-- [ ] Local web page: drag and drop a PDF, processed on your own computer
 - [ ] Redacted PDF as output (today the output is text only)
 - [ ] Phone numbers and ID documents (ai4privacy recall is still 13-37%)
 - [ ] Italian and Dutch (spaCy models, context words, ai4privacy subsets)
