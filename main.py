@@ -92,8 +92,9 @@ def main() -> None:
     parser.add_argument(
         "--backend",
         choices=BACKENDS,
-        # GLiNER is the default because it found more PII in our first
-        # examples (full street addresses). Phase 3 must confirm it with data.
+        # GLiNER is the default because it misses fewer DIRECT identifiers
+        # (TAB dev recall 0.986 vs 0.956) and has higher recall on both
+        # datasets. spaCy is ~25x faster and hides less harmless text.
         default="gliner",
         help="NER model used next to the rules (default: gliner)",
     )
