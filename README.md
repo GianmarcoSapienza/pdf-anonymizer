@@ -4,8 +4,13 @@ Remove personal data (PII) from PDF documents **locally, on CPU**, before
 sending them to an LLM or a third-party service. No document text leaves
 your machine.
 
-> **Status: work in progress.** The pipeline works end to end; benchmark
-> numbers below are preliminary (the test was performed on the development split, no tuning has been done yet, but it's gonna come with future commits).
+**Input: a PDF** (digital or scanned). **Output: a plain text file (`.txt`)**
+where each PII is replaced by its type, e.g. `<PERSON>`. The text is what an
+LLM needs; the tool does not produce a redacted PDF, so layout, tables and
+images are not preserved.
+
+> **Status: work in progress.** The pipeline works end to end and has been
+> benchmarked: tuned on the development data, then run on the TAB test split.
 
 ## Why
 
@@ -39,7 +44,7 @@ PDF ──► pdf_extractor ──► text layer ──────────�
 |---|---|
 | `src/pdf_extractor.py` | Reads the digital text of each page; flags scanned pages |
 | `src/ocr.py` | Reads scanned pages (RapidOCR, after testing we choose theLatin model: it keeps spaces and accents) |
-| `src/recognizers.py` | Rules with checksum validation: IBAN (mod 97), Italian Codice Fiscale and Partita IVA, Dutch BSN (11-proef), credit cards, email, phone, IP, URL |
+| `src/recognizers.py` | Rules with checksum validation: IBAN (mod 97), Italian Codice Fiscale and Partita IVA, Dutch BSN (11-proef), credit cards, email, phone, IP, URL. Format only: European Court of Human Rights case numbers |
 | `src/analyzer.py` | Microsoft Presidio engine: the rules + one NER backend (`spacy` or `gliner`) |
 | `src/anonymizer.py` | Replaces each PII with its type, resolving overlapping detections |
 | `src/dataset_loaders.py`, `src/metrics.py` | Benchmark data and scoring |
@@ -53,7 +58,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python scripts/download_models.py   # one-time: OCR, spaCy and GLiNER (~1.2 GB) models
-python -m pytest tests/             # 75 tests
+python -m pytest tests/             # 82 tests
 ```
 
 After the download step the pipeline runs fully offline.
@@ -63,17 +68,24 @@ After the download step the pipeline runs fully offline.
 ```bash
 # Anonymize a PDF -> data/results/<name>.anonymized.txt
 python main.py path/to/file.pdf                    # rules + GLiNER (default)
-python main.py path/to/file.pdf --backend spacy    # rules + spaCy
+python main.py path/to/file.pdf --backend spacy    # rules + spaCy (faster)
 
 # See what happens at every step, on a demo PDF with fake data
 python scripts/walkthrough.py
 ```
 
+**Which backend?**
+- `gliner` (default): **more coverage**. It misses fewer personal data, above
+  all names and addresses. Best when a leak is the main concern.
+- `spacy`: **faster and more readable output**. It hides less harmless text.
+  Suited to long, well-written prose, accepting more missed PII.
+
 ## Benchmark
 
 ```bash
-python experiments/run_benchmark.py            # full run, ~6 min on a laptop CPU
+python experiments/run_benchmark.py            # ai4privacy + TAB dev, ~10 min on a laptop CPU
 python experiments/run_benchmark.py --limit 20 --show
+python experiments/run_benchmark.py --dataset tab --split test   # final numbers
 ```
 
 Datasets:
@@ -88,29 +100,70 @@ as hidden when all its characters are masked, ignoring titles such as "Mr"
 and punctuation (same rule as TAB's official evaluation). On TAB, recall is
 micro-averaged over annotators, as in the official evaluation.
 
-### Preliminary results (TAB dev split, no tuning yet)
+**Direct vs quasi identifiers (TAB only).** A *direct* identifier, such as a
+full name or a case number, reveals the person on its own. A *quasi*
+identifier, such as a date or a city, does so only combined with others.
+Missing a direct one is worse, so their recall is reported separately.
 
-| Dataset | Backend | Recall | Precision | F2 | s/doc |
-|---|---|---|---|---|---|
-| ai4privacy (500 texts) | rules + spaCy | 0.363 | 0.777 | 0.407 | 0.010 |
-| ai4privacy (500 texts) | rules + GLiNER | **0.569** | 0.603 | **0.576** | 0.203 |
-| TAB dev (127 cases) | rules + spaCy | **0.767** | 0.669 | **0.745** | 0.079 |
-| TAB dev (127 cases) | rules + GLiNER | 0.753 | 0.441 | 0.660 | 2.295 |
+### Final results (TAB test, 127 cases)
 
-What these first numbers say:
-- On ai4privacy GLiNER finds 57% more PII; on person names recall goes
-  from ~30-45% (spaCy) to ~97%.
-- On TAB the overall picture is mixed: GLiNER is better on persons
-  (98.7% vs 89.4%) but worse on dates, with lower precision and ~30x
-  slower on long documents.
+Run once, after all tuning was finished.
+
+| Backend | Direct recall | Quasi recall | Recall | Precision | F1 | F2 | s/doc |
+|---|---|---|---|---|---|---|---|
+| rules + spaCy | 0.984 | 0.852 | 0.862 | **0.677** | **0.758** | **0.817** | **0.116** |
+| rules + GLiNER | **0.990** | **0.881** | **0.889** | 0.454 | 0.601 | 0.746 | 2.875 |
+
+### Development results (used for tuning)
+
+| Dataset | Backend | Direct recall | Quasi recall | Recall | Precision | F1 | F2 | s/doc |
+|---|---|---|---|---|---|---|---|---|
+| TAB dev (127 cases) | rules + spaCy | 0.956 | 0.864 | 0.871 | **0.685** | **0.767** | **0.826** | **0.115** |
+| TAB dev (127 cases) | rules + GLiNER | **0.986** | **0.887** | **0.894** | 0.455 | 0.603 | 0.750 | 2.955 |
+| ai4privacy (500 texts) | rules + spaCy | - | - | 0.363 | **0.777** | 0.495 | 0.407 | **0.013** |
+| ai4privacy (500 texts) | rules + GLiNER | - | - | **0.640** | 0.602 | **0.621** | **0.632** | 0.259 |
+
+What tuning changed (recall on the development data):
+
+| Change | Dataset | spaCy | GLiNER |
+|---|---|---|---|
+| Ask GLiNER for `time` | ai4privacy | 0.363 (unchanged) | 0.569 → 0.640 |
+| Ask GLiNER for `time` | TAB dev | 0.767 (unchanged) | 0.753 → 0.787 |
+| Rule for case numbers | TAB dev | 0.767 → 0.871 | 0.787 → 0.894 |
+
+### What the numbers say
+
+- **The hypothesis holds for recall, only partly for F2.** GLiNER has higher
+  recall on both datasets. Its F2 is higher on ai4privacy but lower on TAB,
+  where more than half of the regions it hides were not marked as PII.
+- **On TAB test the two are close on direct identifiers** (0.990 vs 0.984).
+  GLiNER's lead is larger on persons (0.980 vs 0.876) and organizations
+  (0.941 vs 0.770); spaCy is better on dates (0.988 vs 0.934).
+- **On ai4privacy GLiNER is far ahead**: it finds 96-100% of names, spaCy
+  30-60%. These are short texts, often forms and lists.
+- **Cost:** on long court cases GLiNER is ~25x slower (about 3 s per case).
+
+How far to trust them:
+- The case-number rule targets one court's format. It explains about 10
+  points of TAB recall and will not help on invoices or CVs.
+- ai4privacy has no separate test set here: the `time` label was chosen
+  looking at the same 500 texts, so those numbers may be optimistic.
+- Neither dataset contains real invoices, contracts or CVs, and OCR errors
+  are not measured.
 
 ## Known limitations and next steps
-Some of these next steps will be included in the next commits, to try to improve the model and provide the best options if the users want to use it. 
 
-- [ ] GLiNER is not asked for times yet (`TIME` recall 3.7% on ai4privacy)
-- [ ] Separate recall for direct vs quasi identifiers on TAB
-- [ ] Rule for case/application numbers (TAB `CODE` recall ~8%)
-- [ ] Final numbers on the TAB test split
+Done:
+- [x] Ask GLiNER for times (`TIME` recall on ai4privacy: 3.7% → 94.9%)
+- [x] Rule for case numbers (`CODE` recall on TAB dev: 5-8% → 98.5%)
+- [x] Separate recall for direct and quasi identifiers on TAB
+- [x] Final numbers on the TAB test split
+
+Next:
+- [ ] Run without managing a virtual environment (`uv`)
+- [ ] Local web page: drag and drop a PDF, processed on your own computer
+- [ ] Redacted PDF as output (today the output is text only)
+- [ ] Phone numbers and ID documents (ai4privacy recall is still 13-37%)
 - [ ] Italian and Dutch (spaCy models, context words, ai4privacy subsets)
 - [ ] Reversible pseudonymization (`[PERSON_1]`, `[PERSON_2]` + local map)
 
