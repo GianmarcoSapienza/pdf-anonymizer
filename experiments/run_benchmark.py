@@ -5,7 +5,10 @@
     python experiments/run_benchmark.py --dataset tab     # one dataset only
     python experiments/run_benchmark.py --show            # also print gold vs found
 
-TAB uses the dev split. echr_test is for the final numbers only.
+    python experiments/run_benchmark.py --dataset tab --split test   # final numbers
+
+TAB uses the dev split by default. echr_test is for the final numbers only:
+changing rules or labels after looking at it would make its numbers dishonest.
 
 Built step by step:
     [done] Step 1: load the datasets
@@ -114,6 +117,14 @@ def print_results(results: dict[tuple[str, str], tuple[Scores, float]]) -> None:
             f"{scores.precision:>11.3f}{scores.f1:>8.3f}{scores.f2:>8.3f}{seconds:>9.3f}"
         )
 
+    # DIRECT vs QUASI exists only in TAB.
+    by_identifier = {key: s.recall_by_identifier for key, (s, _) in results.items()}
+    if any(by_identifier.values()):
+        print(f"\nRecall by identifier type\n{'dataset':<12}{'backend':<9}{'DIRECT':>9}{'QUASI':>9}")
+        for (dataset, backend), recall in by_identifier.items():
+            if recall:
+                print(f"{dataset:<12}{backend:<9}{recall['DIRECT']:>9.3f}{recall['QUASI']:>9.3f}")
+
     for dataset in dict.fromkeys(dataset for dataset, _ in results):
         backends = [backend for d, backend in results if d == dataset]
         labels = results[(dataset, backends[0])][0].recall_by_label
@@ -130,6 +141,9 @@ def print_results(results: dict[tuple[str, str], tuple[Scores, float]]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="spaCy vs GLiNER benchmark.")
     parser.add_argument("--dataset", choices=("all", "ai4privacy", "tab"), default="all")
+    parser.add_argument(
+        "--split", choices=("dev", "test"), default="dev", help="TAB split (test: final run only)"
+    )
     parser.add_argument("--limit", type=int, help="max texts per dataset (quick runs)")
     parser.add_argument("--show", action="store_true", help="print gold vs found for one example")
     args = parser.parse_args()
@@ -139,7 +153,8 @@ def main() -> None:
     if args.dataset in ("all", "ai4privacy"):
         datasets["ai4privacy"] = load_ai4privacy(language="en", limit=args.limit or 500)
     if args.dataset in ("all", "tab"):
-        datasets["tab"] = load_tab(split="dev", limit=args.limit)
+        # The split is part of the name, so a printed table always says which one it is.
+        datasets[f"tab-{args.split}"] = load_tab(split=args.split, limit=args.limit)
     for name, examples in datasets.items():
         print(f"{name}: {len(examples)} texts, {sum(len(e.spans) for e in examples)} gold spans")
 

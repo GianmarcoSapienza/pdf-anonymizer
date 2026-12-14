@@ -88,6 +88,24 @@ def test_recall_by_label() -> None:
     assert scores.recall_by_label == {"LOC": 0.0, "PERSON": 1.0}
 
 
+def test_direct_and_quasi_recall_are_separate() -> None:
+    spans = [
+        GoldSpan(0, 15, "PERSON", identifier_type="DIRECT"),
+        GoldSpan(25, 33, "LOC", identifier_type="QUASI"),
+    ]
+
+    scores = evaluate([Example("1", TEXT, spans)], [[found(3, 15)]])
+
+    assert scores.recall_by_identifier == {"DIRECT": 1.0, "QUASI": 0.0}
+
+
+def test_no_identifier_recall_without_identifier_types() -> None:
+    # ai4privacy does not distinguish DIRECT from QUASI.
+    scores = evaluate([Example("1", TEXT, [NAME])], [[found(3, 15)]])
+
+    assert scores.recall_by_identifier == {}
+
+
 def test_f_beta() -> None:
     assert f_beta(0.5, 0.5, beta=1) == pytest.approx(0.5)
     # F2 weighs recall more: high recall, low precision scores better than F1.
