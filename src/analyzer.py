@@ -33,6 +33,9 @@ GLINER_LABELS = {
     "location": "LOCATION",
     "address": "LOCATION",
     "date": "DATE_TIME",
+    # Without its own label GLiNER ignores clock times ("10:30 AM"): the first
+    # benchmark found only 3.7% of them, while spaCy finds them by default.
+    "time": "DATE_TIME",
     "nationality": "NRP",
 }
 

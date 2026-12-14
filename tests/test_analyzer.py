@@ -85,6 +85,15 @@ def test_gliner_finds_person_and_rules(gliner_analyzer: PiiAnalyzer) -> None:
     assert ("IBAN_CODE", "GB82 WEST 1234 5698 7654 32") in found
 
 
+def test_gliner_finds_clock_time(gliner_analyzer: PiiAnalyzer) -> None:
+    # Times have their own GLiNER label: "date" alone does not catch them.
+    text = "The meeting with John Miller starts at 10:30 AM."
+
+    found = found_spans(gliner_analyzer, text)
+
+    assert any(type_ == "DATE_TIME" and "10:30" in value for type_, value in found)
+
+
 def test_gliner_backend_does_not_use_spacy_ner(gliner_analyzer: PiiAnalyzer) -> None:
     # Fair comparison: with GLiNER, no result may come from spaCy's NER.
     recognizers = {
