@@ -75,10 +75,10 @@ python scripts/walkthrough.py
 ```
 
 **Which backend?**
-- `gliner` (default): **more coverage**. It misses fewer personal data, above
-  all names and addresses. Best when a leak is the main concern.
-- `spacy`: **faster and more readable output**. It hides less harmless text.
-  Suited to long, well-written prose, accepting more missed PII.
+- `gliner` (default): **safer**. It misses less personal data, especially
+  names and addresses.
+- `spacy`: **faster, and the text stays easier to read**, because it hides
+  fewer harmless words. But it misses more personal data.
 
 ## Benchmark
 
@@ -143,7 +143,40 @@ What tuning changed (recall on the development data):
   30-60%. These are short texts, often forms and lists.
 - **Cost:** on long court cases GLiNER is ~25x slower (about 3 s per case).
 
-How far to trust them:
+### Why GLiNER is the default
+
+On TAB, spaCy is faster and has a better F2. So why GLiNER? Because the two
+datasets are very different:
+
+| | TAB dev | ai4privacy |
+|---|---|---|
+| Type of text | Court cases, written in full sentences | Emails, forms, lists and tables (synthetic) |
+| Typical length | ~4,000 characters | ~430 characters |
+| What must be hidden | 45% dates, 20% people, 12% case numbers | Names, addresses, usernames, ID numbers and more |
+| Names found by spaCy | 89% | 39% |
+| Names found by GLiNER | 99% | 97% |
+
+- **TAB is easier for spaCy.** Almost half of the data to hide are dates, and
+  spaCy finds 99% of them. Without dates, spaCy finds about 78% of the
+  personal data and GLiNER about 86%.
+- **Forms are harder for spaCy.** It uses the words around a name to
+  recognize it. In a form there is often only `Name: Fichtner`.
+- **spaCy can only find a fixed list of things**, and street addresses are
+  not on it. With GLiNER we choose what to look for: it finds 86% of the
+  streets, spaCy 24%.
+- **Invoices, contracts and CVs are our goal.** They contain many names and
+  addresses in fields and tables, so we expect them to be more like
+  ai4privacy than like a court case. We have not tested this yet.
+- **Missing a name is worse than hiding one word too many.** A hidden word
+  makes the text harder to read. A missed name is sent to the LLM.
+
+If your document is a long text with full sentences, like a court case,
+spaCy also works well: use `--backend spacy`.
+
+We chose GLiNER using the development data, before running the final test.
+
+### How far to trust these numbers
+
 - The case-number rule targets one court's format. It explains about 10
   points of TAB recall and will not help on invoices or CVs.
 - ai4privacy has no separate test set here: the `time` label was chosen
@@ -159,7 +192,17 @@ Done:
 - [x] Separate recall for direct and quasi identifiers on TAB
 - [x] Final numbers on the TAB test split
 
+Known limitations:
+- **More datasets are needed to confirm the default backend.** The two used
+  here disagree on F2, and the one where spaCy does best (TAB) is mostly
+  dates and case numbers: only 7% of its PII are direct identifiers.
+  ai4privacy does not label direct and quasi identifiers, so that split
+  cannot be compared across datasets.
+- No real invoices, contracts or CVs have been tested: they are the target
+  documents, so they are the most important data missing.
+
 Next:
+- [ ] Benchmark on more datasets, closer to invoices, contracts and CVs
 - [ ] Run without managing a virtual environment (`uv`)
 - [ ] Local web page: drag and drop a PDF, processed on your own computer
 - [ ] Redacted PDF as output (today the output is text only)
